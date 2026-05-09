@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAMRO GAME PASAL | Captain Sunraku</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+<style>
+:root { --straw-yellow: #f4d03f; --deep-red: #b20710; --dark-bg: #121212; --card-bg: #1e1e1e; }
+body, html { margin: 0; padding: 0; font-family: 'Poppins', sans-serif; background-color: var(--dark-bg); color: white; overflow-x: hidden; }
+
+/* --- 1. CAPE OPENING ANIMATION --- */
+#animation-container { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; z-index: 4000; display: flex; cursor: pointer; }
+.cape-half { width: 50%; height: 100%; background-color: var(--deep-red); transition: transform 1.2s cubic-bezier(0.7, 0, 0.3, 1); display: flex; align-items: center; justify-content: center; }
+.left-cape { border-right: 2px solid #000; }
+.skull-logo { width: 350px; }
+.open-left { transform: translateX(-100%) rotateY(-20deg); }
+.open-right { transform: translateX(100%) rotateY(20deg); }
+.fade-out { pointer-events: none; opacity: 0; transition: 1.5s; }
+
+/* --- 2. HEADER & LAYOUT --- */
+header { padding: 20px 5%; background: #000; border-bottom: 2px solid var(--straw-yellow); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; flex-wrap: wrap; gap: 10px; }
+.logo-text { font-family: 'Bebas Neue'; font-size: 2.5rem; color: var(--straw-yellow); }
+.admin-link { font-size: 0.8rem; color: #444; cursor: pointer; text-decoration: underline; }
+
+.container { max-width: 1200px; margin: 50px auto; padding: 0 20px; }
+.game-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; }
+
+.game-card { background: var(--card-bg); border-radius: 15px; overflow: hidden; border: 1px solid #333; transition: 0.4s; position: relative; }
+.game-image { width: 100%; height: 220px; background: #000; overflow: hidden; }
+.game-image img { width: 100%; height: 100%; object-fit: cover; }
+
+.game-info { padding: 20px; text-align: center; }
+.price { font-size: 1.5rem; color: var(--straw-yellow); display: block; margin: 10px 0; }
+
+.btn { padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; transition: 0.3s; }
+.buy-btn { background: var(--deep-red); color: white; }
+
+/* --- 3. ADMIN TOOLS --- */
+.admin-controls { display: none; background: #2a2a2a; padding: 10px; }
+.admin-btn { background: var(--straw-yellow); color: #000; font-size: 0.75rem; margin: 2px 0; padding: 8px; border-radius: 3px; cursor: pointer; width: 100%; border: none; font-weight: bold; }
+#add-game-section { display: none; text-align: center; margin-bottom: 40px; border: 2px dashed var(--straw-yellow); padding: 20px; border-radius: 15px; }
+
+/* --- 4. CHECKOUT MODAL --- */
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 5000; justify-content: center; align-items: center; overflow-y: auto; }
+.checkout-box { background: #fff; color: #000; padding: 30px; border-radius: 15px; width: 90%; max-width: 400px; text-align: center; }
+.checkout-box input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+.qr-display { display: none; }
+.qr-display img { width: 100%; border-radius: 10px; margin-top: 15px; }
+.show { display: flex !important; }
+</style>
+</head>
+<body>
+
+<!-- Animation Layer -->
+<div id="animation-container" onclick="openStore()">
+<div class="cape-half left-cape" id="leftCape"><img src="" class="skull-logo" id="anim-left-img"></div>
+<div class="cape-half right-cape" id="rightCape"><img src="" class="skull-logo" id="anim-right-img" style="transform: scaleX(-1);"></div>
+</div>
+
+<header id="store-header">
+<div class="logo-text">HAMRO GAME PASAL</div>
+<div class="admin-link" onclick="adminLogin()">Captain Login</div>
+</header>
+
+<div class="container">
+<div id="add-game-section">
+<button class="btn" style="background:var(--straw-yellow); color:#000;" onclick="addNewGame()">+ ADD NEW GAME TO STORE</button>
+</div>
+<div class="game-grid" id="main-grid"></div>
+</div>
+
+<!-- Checkout Modal -->
+<div id="checkout-modal" class="modal">
+<div class="checkout-box" id="checkout-content">
+<h2 style="margin-top:0">Checkout</h2>
+<p id="checkout-details" style="font-weight:bold; color:var(--deep-red)"></p>
+<input type="text" id="fname" placeholder="First Name">
+<input type="text" id="lname" placeholder="Last Name">
+<input type="email" id="email" placeholder="Email Address">
+<button class="btn buy-btn" onclick="showQR()">PROCEED TO PAYMENT</button>
+<button class="btn" style="background:#eee; color:#333" onclick="closeCheckout()">CANCEL</button>
+</div>
+<div class="checkout-box qr-display" id="qr-section">
+<h3>eSewa Payment</h3>
+<img src="https://i.postimg.cc/85zK2hYV/e-Sewa.jpg" alt="eSewa QR Code">
+<button class="btn buy-btn" onclick="location.reload()" style="margin-top:20px">FINISH</button>
+</div>
+</div>
+
+<script>
+// 1. DATA INITIALIZATION
+let games = JSON.parse(localStorage.getItem('pirateStoreGames')) || [
+{ id: 1, title: 'GTA 5', price: 'NRP 399', img: 'https://via.placeholder.com/400x250?text=GTA+5' },
+{ id: 2, title: 'GTA VC', price: 'NRP 199', img: 'https://via.placeholder.com/400x250?text=GTA+VC' }
+];
+
+let leftCapeImg = localStorage.getItem('leftCapeImg') || 'https://img.icons8.com/color/144/one-piece.png';
+let rightCapeImg = localStorage.getItem('rightCapeImg') || 'https://img.icons8.com/color/144/one-piece.png';
+
+// Apply Images Immediately
+document.getElementById('anim-left-img').src = leftCapeImg;
+document.getElementById('anim-right-img').src = rightCapeImg;
+
+// 2. ADMIN SYSTEM (Username: sunraku | Pass: Sunraku121)
+function adminLogin() {
+const u = prompt("Captain Name:");
+const p = prompt("Secret Code:");
+if (u === "sunraku" && p === "Sunraku121") {
+alert("Welcome back, Captain Sunraku!");
+document.querySelectorAll('.admin-controls').forEach(c => c.style.display = 'block');
+document.getElementById('add-game-section').style.display = 'block';
+showAnimEditBtn();
+} else { alert("Access Denied!"); }
+}
+
+function showAnimEditBtn() {
+if (!document.getElementById('edit-anim-btn')) {
+const btn = document.createElement('button');
+btn.id = 'edit-anim-btn';
+btn.innerText = "⚙️ EDIT OPENING IMAGES";
+btn.className = "admin-btn";
+btn.style.width = "auto";
+btn.onclick = editOpeningAnimation;
+document.getElementById('store-header').appendChild(btn);
+}
+}
+
+// 3. EDITING TOOLS
+function editOpeningAnimation() {
+let l = prompt("New LEFT Image Link:", leftCapeImg);
+let r = prompt("New RIGHT Image Link:", rightCapeImg);
+if (l) { leftCapeImg = l; localStorage.setItem('leftCapeImg', l); document.getElementById('anim-left-img').src = l; }
+if (r) { rightCapeImg = r; localStorage.setItem('rightCapeImg', r); document.getElementById('anim-right-img').src = r; }
+}
+
+function editGame(id, field) {
+let newVal = prompt(`Enter New ${field}:`);
+if (newVal) {
+const game = games.find(g => g.id === id);
+game[field] = newVal;
+saveAndRefresh();
+}
+}
+
+function addNewGame() {
+games.push({ id: Date.now(), title: 'New Game', price: 'NRP 0', img: 'https://via.placeholder.com/400x250' });
+saveAndRefresh();
+}
+
+function saveAndRefresh() {
+localStorage.setItem('pirateStoreGames', JSON.stringify(games));
+renderGames();
+document.querySelectorAll('.admin-controls').forEach(c => c.style.display = 'block');
+document.getElementById('add-game-section').style.display = 'block';
+}
+
+// 4. CORE FUNCTIONS
+function renderGames() {
+const grid = document.getElementById('main-grid');
+grid.innerHTML = '';
+games.forEach(game => {
+grid.insertAdjacentHTML('beforeend', `
+<div class="game-card">
+<div class="game-image"><img src="${game.img}"></div>
+<div class="game-info">
+<h3>${game.title}</h3>
+<span class="price">${game.price}</span>
+<button class="buy-btn btn" onclick="startCheckout('${game.title}', '${game.price}')">CLAIM BOUNTY</button>
+<div class="admin-controls">
+<button class="admin-btn" onclick="editGame(${game.id}, 'title')">EDIT NAME</button>
+<button class="admin-btn" onclick="editGame(${game.id}, 'price')">EDIT PRICE</button>
+<button class="admin-btn" onclick="editGame(${game.id}, 'img')">EDIT IMAGE URL</button>
+</div>
+</div>
+</div>
+`);
+});
+}
+
+function startCheckout(name, price) {
+document.getElementById('checkout-details').innerText = `${name} - ${price}`;
+document.getElementById('checkout-modal').classList.add('show');
+}
+
+function showQR() {
+if(!document.getElementById('fname').value || !document.getElementById('email').value) return alert("Fill details first!");
+document.getElementById('checkout-content').style.display = 'none';
+document.getElementById('qr-section').style.display = 'block';
+}
+
+function closeCheckout() { document.getElementById('checkout-modal').classList.remove('show'); }
+
+function openStore() {
+document.getElementById('leftCape').classList.add('open-left');
+document.getElementById('rightCape').classList.add('open-right');
+document.getElementById('animation-container').classList.add('fade-out');
+setTimeout(() => { document.getElementById('animation-container').style.display = 'none'; document.body.style.overflowY = "auto"; }, 1200);
+}
+
+document.body.style.overflowY = "hidden";
+renderGames();
+</script>
+</body>
+</html>
